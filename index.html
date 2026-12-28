@@ -253,20 +253,14 @@ function render(){
   draw();
 }
 function drawProfiles(){
-  $('profiles').innerHTML=store.list.map((p,i)=>`<button type="button" class="chip${i===store.cur?' on':''}" data-i="${i}">${esc(p.name||fmt(parse(p.birth))+'.'+p.birth.slice(0,4))}<span class="x" data-del="${i}" role="button" aria-label="Удалить">×</span></button>`).join('')+(store.list.length?`<button type="button" class="chip add" id="addP">+ Добавить близкого</button>`:'');
-  $('profiles').hidden=!store.list.length;
+  $('profiles').hidden=true;
   $('goBtn').textContent=store.cur>=0?'Сохранить и пересчитать':'Рассчитать';
+  $('formTitle').textContent=store.cur>=0?'Ваши данные':'Ваши данные';
   const hide=store.cur>=0&&!editing;$('f').hidden=hide;$('editBtn').classList.toggle('show',hide);
-  $('formTitle').textContent=store.cur>=0?'Данные профиля':'Ваши данные';
 }
 function fill(p){$('name').value=p?p.name:'';$('birth').value=p?p.birth:'';$('sex').value=p?p.sex:'f'}
-$('profiles').onclick=e=>{const del=e.target.closest('[data-del]'),chip=e.target.closest('[data-i]');
-  if(e.target.closest('#addP')){editing=true;store.cur=-1;fill(null);drawProfiles();$('name').focus();return}
-  if(del){e.stopPropagation();const i=+del.dataset.del;store.list.splice(i,1);store.cur=store.list.length?Math.min(Math.max(store.cur,0),store.list.length-1):-1;saveStore();fill(store.list[store.cur]);drawProfiles();
-    if(store.cur>=0)render();else{$('out').hidden=true;$('today').hidden=true}return}
-  if(chip){editing=false;store.cur=+chip.dataset.i;fill(store.list[store.cur]);saveStore();drawProfiles();render();haptic()}};
 $('f').onsubmit=e=>{e.preventDefault();const p=current(),rec={name:p.name,birth:p.birth,sex:p.sex};
-  if(store.cur>=0&&store.list[store.cur])store.list[store.cur]=rec;else{store.list.push(rec);store.cur=store.list.length-1}
+  store.list=[rec];store.cur=0;
   editing=false;saveStore();drawProfiles();render();haptic('success');window.scrollTo({top:0,behavior:'smooth'});
   document.activeElement&&document.activeElement.blur&&document.activeElement.blur()};
 $('editBtn').onclick=()=>{editing=true;drawProfiles();$('birth').focus()};
@@ -275,7 +269,7 @@ $('legend').onchange=e=>{CY[e.target.dataset.i].on=e.target.checked;draw()};
 $('calc').value=today();
 
 function start(s){
-  if(s&&Array.isArray(s.list))store=s;
+  if(s&&Array.isArray(s.list))store={list:s.list.slice(0,1),cur:s.list.length?0:-1};
   if(store.cur>=store.list.length)store.cur=store.list.length-1;
   if(store.cur<0&&store.list.length)store.cur=0;
   if(store.cur>=0){fill(store.list[store.cur]);drawProfiles();render()}
