@@ -84,7 +84,29 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 .sec>p{margin:0 0 10px;color:var(--mute);font-size:14px}
 .chartBox{border:1px solid var(--line);border-radius:18px;padding:6px 0 4px;position:relative;overflow:hidden;background:var(--bg)}
 #chart{display:block;width:100%;touch-action:pan-y}
-#tip{position:absolute;pointer-events:none;background:#fffbe0;color:#0f1a1c;border:1px solid #d8c96a;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.4;box-shadow:0 8px 24px #0003;display:none;width:220px;z-index:2}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px}
+.seg button{min-height:42px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-weight:800;font-size:15px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--deep);color:#fff}
+.view[hidden]{display:none}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.wk .h{font-size:12px;color:var(--mute);text-align:center;font-weight:700;padding-bottom:2px}
+.cell{aspect-ratio:1/1.08;border-radius:12px;border:0;padding:4px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;font-weight:800;font-size:16px;cursor:pointer;position:relative;color:#0f1a1c;line-height:1.1}
+.cell small{font-size:10px;font-weight:700;opacity:.7}
+.cell.mon{grid-column:auto}
+.cell.past{opacity:.35}
+.cell.empty{background:transparent;cursor:default}
+.cell.today::after{content:"";position:absolute;inset:-3px;border:2.5px solid var(--sun);border-radius:14px}
+.cell.sel{outline:2.5px solid var(--ink);outline-offset:1px}
+.cell .dot{position:absolute;bottom:5px;width:6px;height:6px;border-radius:50%;background:#0f1a1c}
+.t-strong{background:#3aa655;color:#fff}.t-good{background:#b9e6b3}.t-neutral{background:var(--card);color:var(--ink);border:1px solid var(--line)}.t-low{background:#f8c9c2}.t-care{background:#e0564b;color:#fff}.t-reset{background:#d3dadb}
+.t-strong .dot,.t-care .dot{background:#fff}
+.mhead{grid-column:1/-1;font-weight:800;font-size:15px;margin:8px 0 2px}
+.keys{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px;color:var(--mute)}
+.keys span{display:flex;align-items:center;gap:5px}.keys i{width:14px;height:14px;border-radius:4px;flex:none}
+.info{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.info h3{font-size:18px}.info .sub{color:var(--mute);font-size:13px;margin:2px 0 10px}
+.info .meter{grid-template-columns:8.5em 1fr 3em}.info .bar{background:var(--line)}
+.info .note2{font-size:13px;margin-top:10px}
 .legend{display:flex;flex-wrap:wrap;gap:0 14px;padding:6px 0 0}
 .legend label{display:flex;flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:13px;cursor:pointer;min-height:38px}
 .legend input{min-height:0;width:18px;height:18px;margin:0;accent-color:var(--deep)}
@@ -93,11 +115,17 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 </style>
 <main id="out" hidden>
 <section class="wrap sec">
-  <h2>График на полтора месяца</h2>
-  <p>Нажмите на любой день, чтобы увидеть, как идёт каждый цикл.</p>
-  <div class="chartBox" id="box"><svg id="chart" role="img" aria-label="График личных циклов"></svg><div id="tip"></div></div>
-  <div class="legend" id="legend"></div>
-  <p class="hint">Верхняя полоса: лунные дни. Нижняя: числа месяца, воскресенья красным, серым дни двойного перехода.</p>
+  <div class="seg" role="group" aria-label="Вид"><button type="button" id="vCal" aria-pressed="true">Календарь</button><button type="button" id="vGr" aria-pressed="false">График</button></div>
+  <div class="view" id="calView">
+    <div class="wk" id="cal"></div>
+    <div class="keys"><span><i class="t-strong"></i>сильный</span><span><i class="t-good"></i>хороший</span><span><i class="t-neutral"></i>ровный</span><span><i class="t-low"></i>спад</span><span><i class="t-reset"></i>перезагрузка</span><span><i class="t-care"></i>бережный</span></div>
+  </div>
+  <div class="view" id="grView" hidden>
+    <div class="chartBox" id="box"><svg id="chart" role="img" aria-label="График личных циклов"></svg></div>
+    <div class="legend" id="legend"></div>
+    <p class="hint">Верхняя полоса: лунные дни. Нижняя: числа месяца, воскресенья красным.</p>
+  </div>
+  <div class="info" id="info"></div>
 </section>
 
 <style>
@@ -193,10 +221,10 @@ function model(inp){
   return {b,c,days};
 }
 
-const svg=$('chart'),tip=$('tip'),box=$('box');
+const svg=$('chart'),box=$('box');
 let M=null,sel=-1,editing=false;
 function draw(){
-  if(!M||$('out').hidden)return;
+  if(!M||$('out').hidden||$('grView').hidden)return;
   const W=svg.clientWidth||360,H=Math.round(Math.max(300,Math.min(500,W*0.66)));
   const sm=W<600,L=sm?26:40,R=6,top=10,bot=H-6,n=M.days.length,cw=(W-L-R)/n;
   const cy=(top+bot)/2,band=sm?12:15,amp=cy-band*1.5-top,yC=v=>cy-v/100*(cy-top);
@@ -218,26 +246,43 @@ function draw(){
   for(const y of CY){if(!y.on)continue;let p='';for(let i=0;i<n;i++)p+=(i?'L':'M')+(L+(i+.5)*cw).toFixed(1)+','+yC(M.days[i][y.k].v).toFixed(1);
     s+=`<path d="${p}" fill="none" stroke="${y.c}" stroke-width="${(y.k==='F'?2.6:2.1)*(sm?.85:1)}" ${y.dash?'stroke-dasharray="3 4"':''} stroke-linejoin="round" stroke-linecap="round"/>`}
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.innerHTML=s;
-  svg.onclick=svg.onmousemove=e=>{if(e.type==='mousemove'&&matchMedia('(hover:none)').matches)return;
-    const r=svg.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-L)/cw),d=M.days[i];
-    if(!d){tip.style.display='none';return}
-    if(e.type==='click'){sel=i;draw();haptic()}
-    const dt=new Date(d.t);
-    tip.innerHTML=`<b>${dt.getUTCDate()} ${MON2[dt.getUTCMonth()]}, ${wd(d.t)}</b><br><b>${TYPES[d.type]}</b><br>`+CY.map(y=>`${y.short}: ${y.k==='B'?'':y.k==='L'?'лунный день '+d.L.day+', ':d[y.k].day+' день, '}${d[y.k].v.toFixed(1)}`).join('<br>')+`<br><b>Общий фон: ${d.S.toFixed(0)}</b>`+(d.cross.length?`<br>Через ноль: ${d.cross.map(y=>y.short.toLowerCase()).join(', ')}`:'');
-    tip.style.display='block';const bw=box.clientWidth,tx=e.clientX-r.left;
-    tip.style.left=Math.max(6,Math.min(bw-226,tx>bw/2?tx-232:tx+12))+'px';tip.style.top='8px'};
-  svg.onmouseleave=()=>{if(!matchMedia('(hover:none)').matches)tip.style.display='none'};
+  svg.onclick=e=>{const r=svg.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-L)/cw);if(!M.days[i])return;pick(i)};
 }
 
+let careSet=new Set(),resetSet=new Set();
+const kind=d=>careSet.has(d.t)?'care':resetSet.has(d.t)?'reset':d.type;
+const KNAME={strong:'Сильный день',good:'Хороший день',neutral:'Ровный день',low:'День спада',care:'Бережный режим',reset:'День перезагрузки'};
+function drawCal(){
+  const days=M.days.filter(d=>d.t>=M.c);let h=['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<div class="h">${x}</div>`).join('');
+  let lastM=-1;
+  days.forEach(d=>{const dt=new Date(d.t),m=dt.getUTCMonth();
+    if(m!==lastM){if(lastM!==-1){const pad=(dt.getUTCDay()+6)%7;h+=`<div class="mhead">${MON[m].charAt(0)+MON[m].slice(1).toLowerCase()}</div>`+'<div class="cell empty"></div>'.repeat(pad)}
+      else{const pad=(dt.getUTCDay()+6)%7;h+=`<div class="mhead">${MON[m].charAt(0)+MON[m].slice(1).toLowerCase()}</div>`+'<div class="cell empty"></div>'.repeat(pad)}lastM=m}
+    const k=kind(d),i=M.days.indexOf(d);
+    h+=`<button type="button" class="cell t-${k}${d.t===M.c?' today':''}${i===sel?' sel':''}" data-i="${i}" aria-label="${dt.getUTCDate()} ${MON2[m]}, ${KNAME[k]}">${dt.getUTCDate()}<small>☾${d.L.day}</small>${d.cross.length?'<span class="dot"></span>':''}</button>`});
+  $('cal').innerHTML=h;
+}
+function info(i){const d=M.days[i],dt=new Date(d.t),k=kind(d);
+  const lab={F:'Физический',E:'Эмоциональный',I:'Интеллектуальный',L:'Лунный',M:'Околомесячный'};
+  $('info').innerHTML=`<h3>${dt.getUTCDate()} ${MON2[dt.getUTCMonth()]}, ${wd(d.t)} · ${KNAME[k]}</h3><div class="sub">Лунный день ${d.L.day} · общий фон ${d.S>0?'+':''}${d.S.toFixed(0)}</div><div class="meters">`+
+   CY.slice(0,5).map(y=>meter(lab[y.k],d[y.k].v,y.A,y.c)).join('')+`</div>`+(d.cross.length?`<div class="note2">Через ноль проходит: ${d.cross.map(y=>y.short.toLowerCase()).join(', ')}.</div>`:'');
+}
+function pick(i){sel=i;info(i);haptic();if(!$('calView').hidden)drawCal();else draw()}
+function setView(v){try{localStorage.setItem('ecal_view',v)}catch(e){}
+  $('calView').hidden=v!=='cal';$('grView').hidden=v==='cal';$('vCal').setAttribute('aria-pressed',v==='cal');$('vGr').setAttribute('aria-pressed',v!=='cal');
+  if(M){v==='cal'?drawCal():draw()}}
+$('vCal').onclick=()=>{setView('cal');haptic()};$('vGr').onclick=()=>{setView('gr');haptic()};
+$('cal').onclick=e=>{const c=e.target.closest('[data-i]');if(c)pick(+c.dataset.i)};
 function current(){return{name:$('name').value.trim(),birth:$('birth').value,sex:$('sex').value,calc:$('calc').value}}
 function meter(label,v,A,c){const p=v/A*50;return `<div class="meter"><span>${label}</span><div class="bar"><i style="background:${c};left:${p>=0?50:50+p}%;width:${Math.abs(p)}%"></i><i style="left:50%;width:1px;background:#ffffff55"></i></div><span>${v>0?'+':''}${Math.round(v/A*100)}%</span></div>`}
 function render(){
   const inp=current();if(!inp.birth||!inp.calc)return;
-  M=model(inp);sel=-1;tip.style.display='none';$('out').hidden=false;
+  M=model(inp);sel=-1;$('out').hidden=false;
   const fut=M.days.filter(d=>d.t>=M.c);
-  const care=fut.filter(d=>d.cross.length>1||d.score>=30);
+  const care=fut.filter(d=>d.cross.length>1||d.score>=40);
   const reset=fut.filter(d=>d.cross.length===1&&!care.includes(d));
   const best=[...fut].sort((a,b)=>b.S-a.S).slice(0,6).sort((a,b)=>a.t-b.t);
+  careSet=new Set(care.map(d=>d.t));resetSet=new Set(reset.map(d=>d.t));
   const none='<span class="hint">В этом периоде нет</span>';
   const chip=(d,x)=>`<div class="day"><b>${fmt(d.t)}</b>${wd(d.t)}, ${x}</div>`;
   $('best').innerHTML=best.map(d=>chip(d,'фон +'+d.S.toFixed(0))).join('')||none;
@@ -250,7 +295,8 @@ function render(){
   $('today').innerHTML=`<small>${inp.name?esc(inp.name)+', ':''}${cd.getUTCDate()} ${MON2[cd.getUTCMonth()]}</small><b>${TYPES[td.type]}</b><div class="meters">${meter('Физический',td.F.v,62,'#ff8a7a')}${meter('Эмоциональный',td.E.v,28,'#7fd38a')}${meter('Интеллект',td.I.v,22,'#b9a6ff')}</div>`;
   $('facts').innerHTML=[[age,'лет'],[zod(bd.getUTCMonth()+1,bd.getUTCDate()),'знак зодиака'],[digit(inp.birth),'цифровой код'],[Math.round((M.c-M.b)/DAY).toLocaleString('ru-RU'),'дней прожито']].map(([b,s])=>`<div><b>${esc(b)}</b><small>${s}</small></div>`).join('');
   $('summary').textContent=`Впереди ${best.length} сильных дней, ${reset.length} дней перезагрузки и ${care.length} дней бережного режима.`;
-  draw();
+  sel=M.days.findIndex(d=>d.t===M.c);info(sel);
+  if(!$('calView').hidden)drawCal();else draw();
 }
 function drawProfiles(){
   $('profiles').hidden=true;
@@ -264,9 +310,11 @@ $('f').onsubmit=e=>{e.preventDefault();const p=current(),rec={name:p.name,birth:
   editing=false;saveStore();drawProfiles();render();haptic('success');window.scrollTo({top:0,behavior:'smooth'});
   document.activeElement&&document.activeElement.blur&&document.activeElement.blur()};
 $('editBtn').onclick=()=>{editing=true;drawProfiles();$('birth').focus()};
-$('legend').innerHTML=CY.map((y,i)=>`<label><input type="checkbox" data-i="${i}" checked><i style="background:${y.c}${y.dash?';opacity:.6':''}"></i>${y.name}</label>`).join('');
+if(innerWidth<600)CY.forEach((y,i)=>{if(i>2)y.on=0});
+$('legend').innerHTML=CY.map((y,i)=>`<label><input type="checkbox" data-i="${i}"${y.on?' checked':''}><i style="background:${y.c}${y.dash?';opacity:.6':''}"></i>${y.name}</label>`).join('');
 $('legend').onchange=e=>{CY[e.target.dataset.i].on=e.target.checked;draw()};
 $('calc').value=today();
+let v0='cal';try{v0=localStorage.getItem('ecal_view')||'cal'}catch(e){}setView(v0);
 
 function start(s){
   if(s&&Array.isArray(s.list))store={list:s.list.slice(0,1),cur:s.list.length?0:-1};
