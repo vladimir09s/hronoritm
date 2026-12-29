@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#0f1a1c,#eef3f2);--mute:light-dark(#5a6a6c,#97a7a7);--line:light-dark(#e2e8e8,#24302f);--card:light-dark(#f4f7f6,#162020);--deep:#0e3a3a;--sun:#ffd84a;--coral:#ff6f59;--good:#3aa655}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:only light;--bg:#ffffff;--ink:#0f1a1c;--mute:#5a6a6c;--line:#e2e8e8;--card:#f4f7f6;--deep:#0e3a3a;--sun:#ffd84a;--coral:#ff6f59;--good:#3aa655}
+html,body{background:#fff}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip}
 .wrap{max-width:980px;margin:0 auto;padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
@@ -60,20 +60,27 @@ form h2{grid-column:1/-1;font-size:18px}
 label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:700}
 input,select{font-size:16px;min-height:46px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px}
 .full{grid-column:1/-1}
+.dwrap{position:relative;display:block}.dwrap input#birth{padding-right:48px}
+.pick{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--mute);display:grid;place-items:center;cursor:pointer}
+#birthPick{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0;min-height:0}
+.err{grid-column:1/-1;color:#c0392b;font-size:13px;font-weight:700;margin:-4px 0 0}
+.me{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-size:14px}
+.me.show{display:block}.me b{font-size:16px}
 .go{grid-column:1/-1;min-height:50px;border:0;border-radius:14px;background:var(--sun);color:#0f1a1c;font-weight:800;font-size:17px;cursor:pointer}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--coral);outline-offset:1px}
-@media(min-width:760px){form{grid-template-columns:2fr 1.3fr 1fr 1.3fr auto;align-items:end}.full{grid-column:auto}.go{grid-column:auto;padding:0 22px}form h2{display:none}}
+@media(min-width:760px){form{grid-template-columns:2fr 1.5fr 1fr auto;align-items:end}.full{grid-column:auto}.go{grid-column:auto;padding:0 22px}form h2{display:none}}
 </style>
 <section class="wrap panel">
   <div class="profiles" id="profiles" aria-label="Сохранённые профили"></div>
-  <button type="button" class="edit" id="editBtn">Изменить данные</button>
+  <div class="me" id="me"></div>
   <form id="f">
     <h2 id="formTitle">Ваши данные</h2>
-    <label class="full">Имя<input id="name" autocomplete="off" placeholder="Например, Анна"></label>
-    <label>Дата рождения<input id="birth" type="date" required></label>
+    <label class="full">Имя<input required id="name" autocomplete="off" placeholder="Например, Анна"></label>
+    <label>Дата рождения<span class="dwrap"><input id="birth" type="text" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10" autocomplete="bday" required><button type="button" class="pick" id="pickBtn" aria-label="Выбрать в календаре"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><input id="birthPick" type="date" tabindex="-1" aria-hidden="true"></span></label>
     <label>Пол<select id="sex"><option value="f">Женский</option><option value="m">Мужской</option></select></label>
-    <label class="full">Начало прогноза<input id="calc" type="date" required></label>
-    <button class="go" type="submit" id="goBtn">Рассчитать</button>
+    <p class="hint full" style="margin:0">Проверьте данные: после сохранения изменить их будет нельзя.</p>
+    <p class="err" id="err" hidden></p>
+    <button class="go" type="submit" id="goBtn">Сохранить и рассчитать</button>
   </form>
 </section>
 
@@ -83,14 +90,15 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 .sec h2{font-size:21px;margin-bottom:4px}
 .sec>p{margin:0 0 10px;color:var(--mute);font-size:14px}
 .chartBox{border:1px solid var(--line);border-radius:18px;padding:6px 0 4px;position:relative;overflow:hidden;background:var(--bg)}
-#chart{display:block;width:100%;touch-action:pan-y}
+.cscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+#chart{display:block;touch-action:pan-x pan-y}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px}
 .seg button{min-height:42px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-weight:800;font-size:15px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--deep);color:#fff}
 .view[hidden]{display:none}
 .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .wk .h{font-size:12px;color:var(--mute);text-align:center;font-weight:700;padding-bottom:2px}
-.cell{aspect-ratio:1/1.08;border-radius:12px;border:0;padding:4px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;font-weight:800;font-size:16px;cursor:pointer;position:relative;color:#0f1a1c;line-height:1.1}
+.cell{aspect-ratio:1/1;border-radius:12px;border:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-weight:800;font-size:16px;cursor:pointer;position:relative;color:#0f1a1c;line-height:1.1}
 .cell small{font-size:10px;font-weight:700;opacity:.7}
 .cell.mon{grid-column:auto}
 .cell.past{opacity:.35}
@@ -100,6 +108,8 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 .cell .dot{position:absolute;bottom:5px;width:6px;height:6px;border-radius:50%;background:#0f1a1c}
 .t-strong{background:#3aa655;color:#fff}.t-good{background:#b9e6b3}.t-neutral{background:var(--card);color:var(--ink);border:1px solid var(--line)}.t-low{background:#f8c9c2}.t-care{background:#e0564b;color:#fff}.t-reset{background:#d3dadb}
 .t-strong .dot,.t-care .dot{background:#fff}
+.t-care{background:repeating-linear-gradient(135deg,#e0564b 0 6px,#d0463b 6px 12px);box-shadow:inset 0 0 0 2.5px #7d1810}
+.keys i.t-care{box-shadow:inset 0 0 0 2px #7d1810}
 .mhead{grid-column:1/-1;font-weight:800;font-size:15px;margin:8px 0 2px}
 .keys{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px;color:var(--mute)}
 .keys span{display:flex;align-items:center;gap:5px}.keys i{width:14px;height:14px;border-radius:4px;flex:none}
@@ -115,15 +125,16 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 </style>
 <main id="out" hidden>
 <section class="wrap sec">
-  <div class="seg" role="group" aria-label="Вид"><button type="button" id="vCal" aria-pressed="true">Календарь</button><button type="button" id="vGr" aria-pressed="false">График</button></div>
-  <div class="view" id="calView">
+  <div class="seg" role="group" aria-label="Вид"><button type="button" id="vGr" aria-pressed="true">График</button><button type="button" id="vCal" aria-pressed="false">Календарь</button></div>
+  <div class="view" id="calView" hidden>
     <div class="wk" id="cal"></div>
     <div class="keys"><span><i class="t-strong"></i>сильный</span><span><i class="t-good"></i>хороший</span><span><i class="t-neutral"></i>ровный</span><span><i class="t-low"></i>спад</span><span><i class="t-reset"></i>перезагрузка</span><span><i class="t-care"></i>бережный</span></div>
   </div>
-  <div class="view" id="grView" hidden>
-    <div class="chartBox" id="box"><svg id="chart" role="img" aria-label="График личных циклов"></svg></div>
+  <div class="view" id="grView">
+    <div class="chartBox" id="box"><div class="cscroll" id="cs"><svg id="chart" role="img" aria-label="График личных циклов"></svg></div></div>
+    <div class="keys"><span><i class="t-strong"></i>сильный</span><span><i class="t-good"></i>хороший</span><span><i class="t-neutral"></i>ровный</span><span><i class="t-low"></i>спад</span><span><i class="t-reset"></i>перезагрузка</span><span><i class="t-care"></i>бережный</span></div>
     <div class="legend" id="legend"></div>
-    <p class="hint">Верхняя полоса: лунные дни. Нижняя: числа месяца, воскресенья красным.</p>
+    <p class="hint">Листайте график вбок и нажимайте на день. Верхняя полоса: лунные дни, нижняя: числа месяца.</p>
   </div>
   <div class="info" id="info"></div>
 </section>
@@ -141,6 +152,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 .days{display:flex;flex-wrap:wrap;gap:6px}
 .day{border-radius:10px;padding:5px 9px;font-size:12px;background:var(--bg);border:1px solid var(--line);line-height:1.3}
 .day b{display:block;font-size:15px}
+.day.k-strong{background:#3aa655;color:#fff;border-color:transparent}.day.k-reset{background:#d3dadb;color:#0f1a1c;border-color:transparent}.day.k-care{background:repeating-linear-gradient(135deg,#e0564b 0 6px,#d0463b 6px 12px);color:#fff;border:0;box-shadow:inset 0 0 0 2px #7d1810}
 footer{border-top:1px solid var(--line);margin-top:26px;padding:14px 0 max(26px,env(safe-area-inset-bottom));font-size:12px;color:var(--mute)}
 </style>
 <section class="wrap sec">
@@ -156,7 +168,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:14px 0 max(26px,
   </div>
 </section>
 </main>
-<footer class="wrap">Черновая версия, расчёт уточняется. Носит информационный характер и не является медицинской рекомендацией. Данные хранятся только на вашем устройстве и в вашем Telegram.</footer>
+<footer class="wrap">Носит информационный характер и не является медицинской рекомендацией. Данные хранятся только на вашем устройстве и в вашем Telegram.</footer>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
@@ -179,8 +191,7 @@ const TYPES={strong:'Сильный день',good:'Хороший день',neu
 
 const tg=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.platform&&Telegram.WebApp.platform!=='unknown'?Telegram.WebApp:null;
 if(tg){try{tg.ready();tg.expand();tg.setHeaderColor&&tg.setHeaderColor('#0e3a3a');
-  document.documentElement.dataset.theme=tg.colorScheme==='dark'?'dark':'light';
-  tg.onEvent&&tg.onEvent('themeChanged',()=>{document.documentElement.dataset.theme=tg.colorScheme==='dark'?'dark':'light'})}catch(e){}}
+  tg.setBackgroundColor&&tg.setBackgroundColor('#ffffff');tg.setBottomBarColor&&tg.setBottomBarColor('#ffffff')}catch(e){}}
 const cloud=tg&&tg.CloudStorage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.9')?tg.CloudStorage:null;
 const haptic=t=>{try{tg&&(t?tg.HapticFeedback.notificationOccurred(t):tg.HapticFeedback.selectionChanged())}catch(e){}};
 
@@ -223,29 +234,32 @@ function model(inp){
 
 const svg=$('chart'),box=$('box');
 let M=null,sel=-1,editing=false;
+const KCOL={strong:'#3aa655',good:'#a8e0a1',neutral:'#cfd8d9',low:'#f5b0a7',reset:'#9fabac',care:'#e0564b'};
+let scrolled=false;
 function draw(){
   if(!M||$('out').hidden||$('grView').hidden)return;
-  const W=svg.clientWidth||360,H=Math.round(Math.max(300,Math.min(500,W*0.66)));
-  const sm=W<600,L=sm?26:40,R=6,top=10,bot=H-6,n=M.days.length,cw=(W-L-R)/n;
-  const cy=(top+bot)/2,band=sm?12:15,amp=cy-band*1.5-top,yC=v=>cy-v/100*(cy-top);
-  const fs=sm?8.5:10,step=Math.max(1,Math.ceil((sm?11:14)/cw));
+  const BW=$('cs').clientWidth||360,n=M.days.length,L=30,R=8;
+  const cw=Math.max(BW<600?26:20,(BW-L-R)/n),W=Math.round(L+R+cw*n),H=BW<600?380:440;
+  const top=14,bot=H-8,cy=(top+bot)/2,band=15,amp=cy-band*1.5-top,yC=v=>cy-v/100*(cy-top),fs=10.5;
   let s='';
+  M.days.forEach((d,i)=>{if(kind(d)==='care')s+=`<rect x="${L+i*cw}" y="${top}" width="${cw}" height="${bot-top}" fill="#e0564b" opacity=".12"/><rect x="${L+i*cw+1}" y="${top-8}" width="${cw-2}" height="6" rx="2" fill="#b3261e"/>`});
   for(let i=0;i<=n;i++)s+=`<line x1="${L+i*cw}" x2="${L+i*cw}" y1="${top}" y2="${bot}" stroke="var(--line)"/>`;
-  for(const v of [100,50,-50,-100])s+=`<line x1="${L}" x2="${W-R}" y1="${yC(v)}" y2="${yC(v)}" stroke="var(--line)"/><text x="${L-4}" y="${yC(v)+3}" font-size="${fs}" text-anchor="end" fill="var(--mute)">${v}</text>`;
-  M.days.forEach((d,i)=>{const v=d.S,h=Math.min(Math.abs(v),100)/100*amp,dark=Math.abs(v)>35;
-    s+=`<rect x="${L+i*cw+.5}" y="${v>=0?cy-band*1.5-h:cy+band*1.5}" width="${Math.max(1,cw-1)}" height="${h}" rx="1.5" fill="${v>=0?(dark?'#3aa655':'#a8e0a1'):(dark?'#e0564b':'#f5b0a7')}"/>`});
+  for(const v of [100,50,-50,-100])s+=`<line x1="${L}" x2="${W-R}" y1="${yC(v)}" y2="${yC(v)}" stroke="var(--line)"/><text x="${L-4}" y="${yC(v)+3}" font-size="9" text-anchor="end" fill="var(--mute)">${v}</text>`;
+  M.days.forEach((d,i)=>{const k=kind(d),v=d.S,h=Math.max(4,Math.min(Math.abs(v),100)/100*amp);
+    s+=`<rect x="${L+i*cw+2}" y="${v>=0?cy-band*1.5-h:cy+band*1.5}" width="${cw-4}" height="${h}" rx="3" fill="${KCOL[k]}"${k==='care'?' stroke="#7d1810" stroke-width="1.5"':''}/>`});
   M.days.forEach((d,i)=>{const x=L+i*cw,dt=new Date(d.t),sun=dt.getUTCDay()===0,ld=d.L.day;
     const lc=ld<=7?'#ffe680':ld<=15?'#c8ec7a':ld<=22?'#ffc067':'#a9cbff';
-    s+=`<rect x="${x}" y="${cy-band*1.5}" width="${cw+.5}" height="${band}" fill="${lc}"/><rect x="${x}" y="${cy+band*.5}" width="${cw+.5}" height="${band}" fill="${sun?'#e2574c':d.cross.length>1?'#8a9696':'var(--card)'}"/>`;
-    if(i%step===0)s+=`<text x="${x+cw/2}" y="${cy-band*.5-3}" font-size="${fs}" text-anchor="middle" fill="#0f1a1c">${ld}</text><text x="${x+cw/2}" y="${cy+band*1.5-3}" font-size="${fs}" text-anchor="middle" fill="${sun||d.cross.length>1?'#fff':'var(--ink)'}">${dt.getUTCDate()}</text>`;
+    s+=`<rect x="${x}" y="${cy-band*1.5}" width="${cw+.5}" height="${band}" fill="${lc}"/><rect x="${x}" y="${cy+band*.5}" width="${cw+.5}" height="${band}" fill="${sun?'#e2574c':'var(--card)'}"/>`;
+    s+=`<text x="${x+cw/2}" y="${cy-band*.5-3.5}" font-size="${fs}" text-anchor="middle" fill="#0f1a1c">${ld}</text><text x="${x+cw/2}" y="${cy+band*1.5-3.5}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="${sun?'#fff':'var(--ink)'}">${dt.getUTCDate()}</text>`;
     if(dt.getUTCDate()===1)s+=`<line x1="${x}" x2="${x}" y1="${top}" y2="${bot}" stroke="var(--mute)" stroke-width="1.2"/>`});
   let mi=0;while(mi<n){const m=new Date(M.days[mi].t).getUTCMonth();let j=mi;while(j<n&&new Date(M.days[j].t).getUTCMonth()===m)j++;const x=L+mi*cw,w=(j-mi)*cw;
-    s+=`<rect x="${x}" y="${cy-band*.5}" width="${w}" height="${band}" fill="#0e3a3a"/>${w>(sm?40:80)?`<text x="${x+w/2}" y="${cy+band*.5-3}" font-size="${fs+.5}" font-weight="700" text-anchor="middle" fill="#fff">${sm?MON[m].slice(0,3):MON[m]+' '+new Date(M.days[mi].t).getUTCFullYear()}</text>`:''}`;mi=j}
-  const ci=M.days.findIndex(d=>d.t===M.c);if(ci>=0)s+=`<rect x="${L+ci*cw}" y="${top}" width="${cw}" height="${bot-top}" fill="#ffd84a" opacity=".22"/>`;
-  if(sel>=0&&sel<n)s+=`<rect x="${L+sel*cw}" y="${top}" width="${cw}" height="${bot-top}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+    s+=`<rect x="${x}" y="${cy-band*.5}" width="${w}" height="${band}" fill="#0e3a3a"/>${w>50?`<text x="${x+Math.min(w/2,60)}" y="${cy+band*.5-3.5}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="#fff">${MON[m]}</text>`:''}`;mi=j}
+  const ci=M.days.findIndex(d=>d.t===M.c);if(ci>=0)s+=`<rect x="${L+ci*cw}" y="${top}" width="${cw}" height="${bot-top}" fill="#ffd84a" opacity=".25"/>`;
+  if(sel>=0&&sel<n)s+=`<rect x="${L+sel*cw+.75}" y="${top}" width="${cw-1.5}" height="${bot-top}" fill="none" stroke="var(--ink)" stroke-width="2" rx="3"/>`;
   for(const y of CY){if(!y.on)continue;let p='';for(let i=0;i<n;i++)p+=(i?'L':'M')+(L+(i+.5)*cw).toFixed(1)+','+yC(M.days[i][y.k].v).toFixed(1);
-    s+=`<path d="${p}" fill="none" stroke="${y.c}" stroke-width="${(y.k==='F'?2.6:2.1)*(sm?.85:1)}" ${y.dash?'stroke-dasharray="3 4"':''} stroke-linejoin="round" stroke-linecap="round"/>`}
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.innerHTML=s;
+    s+=`<path d="${p}" fill="none" stroke="${y.c}" stroke-width="${y.k==='F'?2.8:2.3}" ${y.dash?'stroke-dasharray="3 4"':''} stroke-linejoin="round" stroke-linecap="round"/>`}
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('width',W);svg.setAttribute('height',H);svg.innerHTML=s;
+  if(!scrolled&&ci>=0){scrolled=true;$('cs').scrollLeft=Math.max(0,L+(ci-1)*cw-8)}
   svg.onclick=e=>{const r=svg.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-L)/cw);if(!M.days[i])return;pick(i)};
 }
 
@@ -259,7 +273,7 @@ function drawCal(){
     if(m!==lastM){if(lastM!==-1){const pad=(dt.getUTCDay()+6)%7;h+=`<div class="mhead">${MON[m].charAt(0)+MON[m].slice(1).toLowerCase()}</div>`+'<div class="cell empty"></div>'.repeat(pad)}
       else{const pad=(dt.getUTCDay()+6)%7;h+=`<div class="mhead">${MON[m].charAt(0)+MON[m].slice(1).toLowerCase()}</div>`+'<div class="cell empty"></div>'.repeat(pad)}lastM=m}
     const k=kind(d),i=M.days.indexOf(d);
-    h+=`<button type="button" class="cell t-${k}${d.t===M.c?' today':''}${i===sel?' sel':''}" data-i="${i}" aria-label="${dt.getUTCDate()} ${MON2[m]}, ${KNAME[k]}">${dt.getUTCDate()}<small>☾${d.L.day}</small>${d.cross.length?'<span class="dot"></span>':''}</button>`});
+    h+=`<button type="button" class="cell t-${k}${d.t===M.c?' today':''}${i===sel?' sel':''}" data-i="${i}" aria-label="${dt.getUTCDate()} ${MON2[m]}, ${KNAME[k]}">${dt.getUTCDate()}${d.cross.length?'<span class="dot"></span>':''}</button>`});
   $('cal').innerHTML=h;
 }
 function info(i){const d=M.days[i],dt=new Date(d.t),k=kind(d);
@@ -268,15 +282,20 @@ function info(i){const d=M.days[i],dt=new Date(d.t),k=kind(d);
    CY.slice(0,5).map(y=>meter(lab[y.k],d[y.k].v,y.A,y.c)).join('')+`</div>`+(d.cross.length?`<div class="note2">Через ноль проходит: ${d.cross.map(y=>y.short.toLowerCase()).join(', ')}.</div>`:'');
 }
 function pick(i){sel=i;info(i);haptic();if(!$('calView').hidden)drawCal();else draw()}
-function setView(v){try{localStorage.setItem('ecal_view',v)}catch(e){}
+function setView(v){try{localStorage.setItem('ecal_view2',v)}catch(e){}
   $('calView').hidden=v!=='cal';$('grView').hidden=v==='cal';$('vCal').setAttribute('aria-pressed',v==='cal');$('vGr').setAttribute('aria-pressed',v!=='cal');
   if(M){v==='cal'?drawCal():draw()}}
 $('vCal').onclick=()=>{setView('cal');haptic()};$('vGr').onclick=()=>{setView('gr');haptic()};
 $('cal').onclick=e=>{const c=e.target.closest('[data-i]');if(c)pick(+c.dataset.i)};
-function current(){return{name:$('name').value.trim(),birth:$('birth').value,sex:$('sex').value,calc:$('calc').value}}
+const toISO=t=>{const m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(t.trim());if(!m)return '';const d=+m[1],mo=+m[2],y=+m[3],dt=new Date(Date.UTC(y,mo-1,d));if(dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d||y<1900||dt>new Date())return '';return `${m[3]}-${m[2]}-${m[1]}`};
+const toRU=iso=>iso?iso.split('-').reverse().join('.'):'';
+$('birth').oninput=e=>{let v=e.target.value.replace(/\D/g,'').slice(0,8);if(v.length>4)v=v.slice(0,2)+'.'+v.slice(2,4)+'.'+v.slice(4);else if(v.length>2)v=v.slice(0,2)+'.'+v.slice(2);e.target.value=v;$('err').hidden=true};
+$('pickBtn').onclick=()=>{const p=$('birthPick');p.value=toISO($('birth').value)||'1990-01-01';try{p.showPicker()}catch(x){p.focus();p.click()}};
+$('birthPick').onchange=e=>{$('birth').value=toRU(e.target.value);$('err').hidden=true};
+function current(){return{name:$('name').value.trim(),birth:toISO($('birth').value),sex:$('sex').value,calc:today()}}
 function meter(label,v,A,c){const p=v/A*50;return `<div class="meter"><span>${label}</span><div class="bar"><i style="background:${c};left:${p>=0?50:50+p}%;width:${Math.abs(p)}%"></i><i style="left:50%;width:1px;background:#ffffff55"></i></div><span>${v>0?'+':''}${Math.round(v/A*100)}%</span></div>`}
 function render(){
-  const inp=current();if(!inp.birth||!inp.calc)return;
+  const p0=store.list[0];if(!p0)return;const inp={name:p0.name,birth:p0.birth,sex:p0.sex,calc:today()};
   M=model(inp);sel=-1;$('out').hidden=false;
   const fut=M.days.filter(d=>d.t>=M.c);
   const care=fut.filter(d=>d.cross.length>1||d.score>=40);
@@ -284,10 +303,10 @@ function render(){
   const best=[...fut].sort((a,b)=>b.S-a.S).slice(0,6).sort((a,b)=>a.t-b.t);
   careSet=new Set(care.map(d=>d.t));resetSet=new Set(reset.map(d=>d.t));
   const none='<span class="hint">В этом периоде нет</span>';
-  const chip=(d,x)=>`<div class="day"><b>${fmt(d.t)}</b>${wd(d.t)}, ${x}</div>`;
-  $('best').innerHTML=best.map(d=>chip(d,'фон +'+d.S.toFixed(0))).join('')||none;
-  $('reset').innerHTML=reset.map(d=>chip(d,'балл '+d.score)).join('')||none;
-  $('care').innerHTML=care.map(d=>chip(d,'балл '+d.score)).join('')||none;
+  const chip=(d,x,k)=>`<div class="day k-${k}"><b>${fmt(d.t)}</b>${wd(d.t)}, ${x}</div>`;
+  $('best').innerHTML=best.map(d=>chip(d,'фон +'+d.S.toFixed(0),'strong')).join('')||none;
+  $('reset').innerHTML=reset.map(d=>chip(d,'балл '+d.score,'reset')).join('')||none;
+  $('care').innerHTML=care.map(d=>chip(d,'балл '+d.score,'care')).join('')||none;
   const bd=new Date(M.b),cd=new Date(M.c);let age=cd.getUTCFullYear()-bd.getUTCFullYear();
   if(cd.getUTCMonth()<bd.getUTCMonth()||(cd.getUTCMonth()===bd.getUTCMonth()&&cd.getUTCDate()<bd.getUTCDate()))age--;
   const td=M.days.find(d=>d.t===M.c);
@@ -300,21 +319,19 @@ function render(){
 }
 function drawProfiles(){
   $('profiles').hidden=true;
-  $('goBtn').textContent=store.cur>=0?'Сохранить и пересчитать':'Рассчитать';
-  $('formTitle').textContent=store.cur>=0?'Ваши данные':'Ваши данные';
-  const hide=store.cur>=0&&!editing;$('f').hidden=hide;$('editBtn').classList.toggle('show',hide);
+  const has=store.cur>=0&&store.list[0];$('f').hidden=!!has;$('me').classList.toggle('show',!!has);
+  if(has){const p=store.list[0];$('me').innerHTML=`<b>${esc(p.name||'Без имени')}</b><br>Дата рождения ${toRU(p.birth)} · ${p.sex==='m'?'мужской':'женский'}`}
 }
-function fill(p){$('name').value=p?p.name:'';$('birth').value=p?p.birth:'';$('sex').value=p?p.sex:'f'}
-$('f').onsubmit=e=>{e.preventDefault();const p=current(),rec={name:p.name,birth:p.birth,sex:p.sex};
+function fill(p){$('name').value=p?p.name:'';$('birth').value=p?toRU(p.birth):'';$('sex').value=p?p.sex:'f'}
+$('f').onsubmit=e=>{e.preventDefault();const p=current();if(!p.birth){$('err').textContent='Введите дату рождения в формате ДД.ММ.ГГГГ';$('err').hidden=false;$('birth').focus();return}
+  const rec={name:p.name,birth:p.birth,sex:p.sex};
   store.list=[rec];store.cur=0;
   editing=false;saveStore();drawProfiles();render();haptic('success');window.scrollTo({top:0,behavior:'smooth'});
   document.activeElement&&document.activeElement.blur&&document.activeElement.blur()};
-$('editBtn').onclick=()=>{editing=true;drawProfiles();$('birth').focus()};
 if(innerWidth<600)CY.forEach((y,i)=>{if(i>2)y.on=0});
 $('legend').innerHTML=CY.map((y,i)=>`<label><input type="checkbox" data-i="${i}"${y.on?' checked':''}><i style="background:${y.c}${y.dash?';opacity:.6':''}"></i>${y.name}</label>`).join('');
 $('legend').onchange=e=>{CY[e.target.dataset.i].on=e.target.checked;draw()};
-$('calc').value=today();
-let v0='cal';try{v0=localStorage.getItem('ecal_view')||'cal'}catch(e){}setView(v0);
+let v0='gr';try{v0=localStorage.getItem('ecal_view2')||'gr'}catch(e){}setView(v0);
 
 function start(s){
   if(s&&Array.isArray(s.list))store={list:s.list.slice(0,1),cur:s.list.length?0:-1};
@@ -328,6 +345,7 @@ if(cloud){let done=false;const t=setTimeout(()=>{if(!done){done=true;start(local
   try{cloud.getItem(KEY,(err,v)=>{if(done)return;done=true;clearTimeout(t);let s=null;try{s=v?JSON.parse(v):null}catch(x){}start(s||local)})}catch(e){clearTimeout(t);start(local)}}
 else start(local);
 const ro=new ResizeObserver(()=>draw());ro.observe(box);
+addEventListener('visibilitychange',()=>{if(!document.hidden&&M&&M.c!==parse(today())){scrolled=false;render()}});
 }
 </script>
 </body>
